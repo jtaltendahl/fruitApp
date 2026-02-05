@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fruit Tracker: Memory Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; align-items: center; background: #fdf6e3; padding: 20px; color: #5d4037; touch-action: manipulation; }
+        .date-display { font-size: 1.1rem; font-weight: 700; margin-bottom: 10px; opacity: 0.8; }
+        .editing-notice { background: #ffbe0b; color: #5d4037; padding: 5px 15px; border-radius: 10px; font-size: 0.8rem; font-weight: bold; margin-bottom: 15px; display: none; }
+        
+        .button-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 25px; }
+        .fruit-btn { width: 70px; height: 70px; border-radius: 20px; border: none; cursor: pointer; font-size: 2rem; box-shadow: 0 4px 0 rgba(0,0,0,0.1); transition: all 0.1s; display: flex; align-items: center; justify-content: center; background: white; -webkit-user-select: none; user-select: none; }
+        .fruit-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,0.1); }
+        .apple { border-bottom: 4px solid #ff4d4d; } .banana { border-bottom: 4px solid #ffdb58; } 
+        .orange { border-bottom: 4px solid #ffa500; } .blueberry { border-bottom: 4px solid #4d79ff; }
+        .cherry { border-bottom: 4px solid #d21f3c; } .mango { border-bottom: 4px solid #ffbe0b; } 
+        .strawberry { border-bottom: 4px solid #ff6b6b; } .peach { border-bottom: 4px solid #ffb07c; }
+        
+        .leaderboard { background: white; padding: 20px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); width: 320px; margin-bottom: 20px; }
+        .section-title { font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px; color: #a0a0a0; }
+        .stat-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #f0f0f0; font-weight: 600; }
+        .total-box { margin-top: 15px; font-weight: 800; font-size: 1.4rem; color: #2e7d32; text-align: center; }
+        
+        .history-container { width: 320px; margin-top: 20px; }
+        .history-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .add-past-btn { background: #5d4037; color: white; border: none; padding: 6px 12px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
+        .history-day { background: #eee; padding: 12px; border-radius: 15px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 5px; }
+        .day-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+        .edit-btn { background: #8d6e63; color: white; border: none; padding: 4px 10px; border-radius: 8px; font-size: 0.7rem; cursor: pointer; }
+        
+        #backToToday { display: none; margin-top: 10px; width: 100%; background: #2e7d32; color: white; border: none; padding: 10px; border-radius: 20px; font-weight: bold; cursor: pointer; }
+        #jokeOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+        .joke-card { background: white; padding: 30px; border-radius: 25px; text-align: center; max-width: 400px; }
+        
+        /* Modal for adding a date */
+        #datePickerOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); align-items: center; justify-content: center; z-index: 2000; }
+        .picker-card { background: white; padding: 25px; border-radius: 20px; text-align: center; width: 280px; }
+        input[type="date"] { padding: 10px; border-radius: 10px; border: 1px solid #ddd; margin: 15px 0; width: 100%; font-family: inherit; }
+    </style>
+</head>
+<body>
+
+    <div id="dateDisplay" class="date-display"></div>
+    <div id="editingNotice" class="editing-notice">⚠️ EDITING PAST ENTRY</div>
+
+    <div class="button-grid">
+        <button class="fruit-btn apple" oncontextmenu="return removeOne(event, 'apple')" onclick="addOne('apple')">🍎</button>
+        <button class="fruit-btn banana" oncontextmenu="return removeOne(event, 'banana')" onclick="addOne('banana')">🍌</button>
+        <button class="fruit-btn orange" oncontextmenu="return removeOne(event, 'orange')" onclick="addOne('orange')">🍊</button>
+        <button class="fruit-btn blueberry" oncontextmenu="return removeOne(event, 'blueberry')" onclick="addOne('blueberry')">🫐</button>
+        <button class="fruit-btn cherry" oncontextmenu="return removeOne(event, 'cherry')" onclick="addOne('cherry')">🍒</button>
+        <button class="fruit-btn mango" oncontextmenu="return removeOne(event, 'mango')" onclick="addOne('mango')">🥭</button>
+        <button class="fruit-btn strawberry" oncontextmenu="return removeOne(event, 'strawberry')" onclick="addOne('strawberry')">🍓</button>
+        <button class="fruit-btn peach" oncontextmenu="return removeOne(event, 'peach')" onclick="addOne('peach')">🍑</button>
+    </div>
+
+    <div class="leaderboard">
+        <div class="section-title" id="leaderboardTitle">Today's Progress</div>
+        <div id="stats"></div>
+        <div class="total-box" id="totalCount"></div>
+        <button id="backToToday" onclick="resetToToday()">Back to Today</button>
+    </div>
+
+    <div class="history-container">
+        <div class="history-header-row">
+            <span class="section-title">Past Logs</span>
+            <button class="add-past-btn" onclick="openDatePicker()">+ Add Past Log</button>
+        </div>
+        <div id="historyList"></div>
+    </div>
+
+    <div id="datePickerOverlay">
+        <div class="picker-card">
+            <h3>Missed a day?</h3>
+            <p style="font-size: 0.8rem; opacity: 0.7;">Select the date you want to log fruit for:</p>
+            <input type="date" id="newLogDate">
+            <div style="display: flex; gap: 10px;">
+                <button onclick="closeDatePicker()" style="flex:1; padding:10px; border-radius:10px; border:none; background:#eee;">Cancel</button>
+                <button onclick="addNewDay()" style="flex:1; padding:10px; border-radius:10px; border:none; background:#5d4037; color:white;">Go</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="jokeOverlay"><div class="joke-card"><div id="jokeContent" style="font-size:1.4rem; font-weight:700; margin-bottom:20px;"></div><button onclick="closeJoke()" style="background:#ffa500; color:white; border:none; padding:10px 25px; border-radius:20px; font-weight:bold; cursor:pointer;">LOL</button></div></div>
+
+    <script>
+        const REAL_TODAY = new Date().toISOString().split('T')[0];
+        let activeDate = REAL_TODAY;
+        
+        const fruitsList = ['apple', 'banana', 'orange', 'blueberry', 'cherry', 'mango', 'strawberry', 'peach'];
+        const emojis = { apple: '🍎', banana: '🍌', orange: '🍊', blueberry: '🫐', cherry: '🍒', mango: '🥭', strawberry: '🍓', peach: '🍑' };
+        const jokes = ["Why did the apple stop in the middle of the road? Because he ran out of juice!", "What kind of fruit do twins like? Pears!", "Why was the strawberry sad? Because his mom was in a jam!", "How do you make a fruit punch? Give it boxing lessons!", "What did one mango say to the other? It takes two to mango!", "Why did the orange go to the doctor? Because it wasn't peeling well!", "Why are bananas so good at gymnastics? Because they're great at splits!", "What do you call a sad raspberry? A blue-berry!"];
+
+        let historyData = JSON.parse(localStorage.getItem('fruitHistory')) || {};
+        if (!historyData[REAL_TODAY]) { historyData[REAL_TODAY] = {}; fruitsList.forEach(f => historyData[REAL_TODAY][f] = 0); }
+
+        function speak(text, pitch = 1.8) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.pitch = pitch; utterance.rate = 1.2;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function addOne(fruit) {
+            window.speechSynthesis.cancel();
+            historyData[activeDate][fruit]++;
+            speak(fruit);
+            const currentTotal = Object.values(historyData[activeDate]).reduce((a, b) => a + b, 0);
+            if (currentTotal > 0 && currentTotal % 3 === 0) {
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                setTimeout(() => speak("Heck yeah dude!", 1.5), 600);
+            }
+            if (currentTotal === 10) setTimeout(showJoke, 1000);
+            saveAndRender();
+        }
+
+        function removeOne(e, fruit) {
+            e.preventDefault();
+            if (historyData[activeDate][fruit] > 0) { historyData[activeDate][fruit]--; saveAndRender(); }
+            return false;
+        }
+
+        // --- NEW DATE PICKER FUNCTIONS ---
+        function openDatePicker() { document.getElementById('datePickerOverlay').style.display = 'flex'; }
+        function closeDatePicker() { document.getElementById('datePickerOverlay').style.display = 'none'; }
+        
+        function addNewDay() {
+            const selectedDate = document.getElementById('newLogDate').value;
+            if (!selectedDate) return;
+            
+            if (!historyData[selectedDate]) {
+                historyData[selectedDate] = {};
+                fruitsList.forEach(f => historyData[selectedDate][f] = 0);
+            }
+            
+            closeDatePicker();
+            setEditDate(selectedDate);
+        }
+
+        function setEditDate(date) { activeDate = date; window.scrollTo({ top: 0, behavior: 'smooth' }); saveAndRender(); }
+        function resetToToday() { activeDate = REAL_TODAY; saveAndRender(); }
+        function showJoke() { document.getElementById('jokeContent').innerText = jokes[Math.floor(Math.random() * jokes.length)]; document.getElementById('jokeOverlay').style.display = 'flex'; speak(document.getElementById('jokeContent').innerText, 1.2); }
+        function closeJoke() { document.getElementById('jokeOverlay').style.display = 'none'; window.speechSynthesis.cancel(); }
+
+        function saveAndRender() {
+            localStorage.setItem('fruitHistory', JSON.stringify(historyData));
+            const displayDate = new Date(activeDate + 'T12:00:00');
+            document.getElementById('dateDisplay').innerText = displayDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+            
+            const isEditing = activeDate !== REAL_TODAY;
+            document.getElementById('editingNotice').style.display = isEditing ? 'block' : 'none';
+            document.getElementById('backToToday').style.display = isEditing ? 'block' : 'none';
+            document.getElementById('leaderboardTitle').innerText = isEditing ? "Editing Entry" : "Today's Progress";
+
+            const current = historyData[activeDate];
+            const sorted = Object.entries(current).sort((a, b) => b[1] - a[1]);
+            let total = 0;
+            document.getElementById('stats').innerHTML = sorted.map(([name, count]) => {
+                total += count;
+                return count > 0 ? `<div class="stat-row"><span>${emojis[name]} ${name.toUpperCase()}</span><span>${count}</span></div>` : '';
+            }).join('') || '<div style="text-align:center; opacity:0.5; padding:10px;">No fruit logged</div>';
+            document.getElementById('totalCount').innerHTML = total > 0 ? `Total: ${total} 🏆` : '';
+
+            const pastDays = Object.keys(historyData).sort().reverse();
+            document.getElementById('historyList').innerHTML = pastDays.map(date => {
+                const dayData = historyData[date];
+                const dayTotal = Object.values(dayData).reduce((a, b) => a + b, 0);
+                const dayDetails = Object.entries(dayData).filter(([_, count]) => count > 0).map(([name, count]) => `${emojis[name]} ${count}`).join('  ');
+                return `<div class="history-day" style="${date === activeDate ? 'border: 2px solid #ffbe0b;' : ''}"><div class="day-header"><span>${new Date(date + 'T12:00:00').toLocaleDateString(undefined, {month:'short', day:'numeric'})} ${date === REAL_TODAY ? '(Today)' : ''}</span><button class="edit-btn" onclick="setEditDate('${date}')">Edit</button></div><div class="history-details">${dayTotal} Total: ${dayDetails || 'None'}</div></div>`;
+            }).join('');
+        }
+        saveAndRender();
+    </script>
+</body>
+</html>
